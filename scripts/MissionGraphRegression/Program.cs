@@ -1,11 +1,15 @@
+using System.Reflection;
 using March7thHoney.Data.Config;
 using March7thHoney.Data.Config.Scene;
 using March7thHoney.Data.Config.Task;
+using March7thHoney.Database;
+using March7thHoney.Enums.Mission;
 using March7thHoney.Data.Excel;
 using March7thHoney.Database.Player;
 using March7thHoney.Enums.Scene;
 using March7thHoney.Enums.Task;
 using March7thHoney.GameServer.Game.LevelTasks;
+using March7thHoney.GameServer.Game.Mission.FinishAction.Handler;
 using March7thHoney.GameServer.Game.Player;
 using March7thHoney.GameServer.Game.Scene;
 using March7thHoney.GameServer.Game.Scene.Entity;
@@ -81,6 +85,24 @@ var missing = new PropStateExecute
 };
 await levelTask.PropStateExecute(missing, new March7thHoney.Data.Excel.SubMissionData(0));
 Check("an unknown prop leaves the state unchanged", prop.State == PropStateEnum.Closed);
+
+// A floor saved value is persisted state. Writing it from a finish action must flag the player dirty,
+// matching the repair path that writes the same dictionary at login.
+{
+    var dirtyUids = (HashSet<int>)typeof(DatabaseHelper)
+        .GetField("DirtyUids", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+    const int floor = 998201;
+    dirtyUids.Clear();
+    var p = new PlayerInstance(new PlayerData { Uid = 910002 }) { Uid = 910002 };
+    typeof(PlayerInstance).GetProperty(nameof(PlayerInstance.SceneData))!.SetValue(p,
+        new March7thHoney.Database.Scene.SceneData { Uid = p.Uid });
+
+    var handler = new MissionHandlerSetFloorSavedValue();
+    await handler.OnHandle([], ["998", floor.ToString(), "TestKey", "7"], p);
+    Check("SetFloorSavedValue writes the value",
+        p.SceneData!.FloorSavedData.TryGetValue(floor, out var saved) && saved.GetValueOrDefault("TestKey") == 7);
+    Check("SetFloorSavedValue marks the player dirty", dirtyUids.Contains(p.Uid));
+}
 
 Console.WriteLine($"Mission graph regression checks: {checks}, failures: {failures.Count}");
 return failures.Count == 0 ? 0 : 1;

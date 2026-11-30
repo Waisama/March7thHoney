@@ -1,3 +1,4 @@
+using March7thHoney.Database;
 using March7thHoney.Enums.Mission;
 using March7thHoney.GameServer.Game.Player;
 using March7thHoney.GameServer.Server.Packet.Send.Scene;
@@ -19,6 +20,9 @@ public class MissionHandlerSetFloorSavedValue : MissionFinishActionHandler
         }
 
         value[paramString[2]] = int.Parse(paramString[3]); // ParamString[2] is the key
+        // FloorSavedData is persisted state. The login repair path marks the same data dirty, so a finish
+        // action must do the same even when this mission grants no item that would flag the uid elsewhere.
+        DatabaseHelper.MarkDirty(player.Uid);
         // The value belongs to the floor named by the action. Notifying while the player stands on
         // another floor makes the client apply it to the scene they are in.
         if (player.Data.FloorId == floor || player.SceneInstance?.FloorId == floor)

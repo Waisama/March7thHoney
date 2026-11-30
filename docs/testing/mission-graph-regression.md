@@ -10,12 +10,12 @@ Run it from the repository root:
 dotnet run --project scripts/MissionGraphRegression/MissionGraphRegression.csproj -c Release
 ```
 
-Expect `Mission graph regression checks: 2, failures: 0`. The suite is part of `scripts/verify-security.py`, so CI runs it with the other resource-free regressions.
+Expect `Mission graph regression checks: 4, failures: 0`. The suite is part of `scripts/verify-security.py`, so CI runs it with the other resource-free regressions.
 
 ## Covered behaviour
 
 - `PropStateExecute` awaits its target evaluator and applies the requested state to the resolved prop.
-- An evaluator that resolves no prop leaves the state unchanged.
+- An evaluator that resolves no prop leaves the state unchanged.\n- `SetFloorSavedValue` writes the value and marks the player dirty, matching the login repair path.
 
 ## Not covered
 
