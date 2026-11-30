@@ -10,12 +10,12 @@
 dotnet run --project scripts/MissionGraphRegression/MissionGraphRegression.csproj -c Release
 ```
 
-预期输出为 `Mission graph regression checks: 4, failures: 0`。该测试已加入 `scripts/verify-security.py`，因此 CI 会与其他无需资源的回归测试一并执行。
+预期输出为 `Mission graph regression checks: 6, failures: 0`。该测试已加入 `scripts/verify-security.py`，因此 CI 会与其他无需资源的回归测试一并执行。
 
 ## 覆盖范围
 
 - `PropStateExecute` 会等待目标求值器，并把指定状态应用到解析出的机关上。
-- 目标求值器未解析到机关时，状态保持不变。\n- `SetFloorSavedValue` 写入数值并标记玩家为 dirty，与登录修复路径一致。
+- 目标求值器未解析到机关时，状态保持不变。\n- `SetFloorSavedValue` 写入数值并标记玩家为 dirty，与登录修复路径一致。\n- `SetScenePropData` 写入机关状态并标记玩家为 dirty，使任务驱动的世界变更能在 flush 后保留。
 
 ## 未覆盖
 

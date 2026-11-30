@@ -437,6 +437,11 @@ public partial class PlayerInstance
             {
                 propData.State = state;
             }
+
+            // ScenePropData is persisted in the Scene table. Mark the owner dirty at the write site so a
+            // mission-driven prop change survives the next flush without relying on an unrelated reward
+            // or heartbeat to flag the account.
+            March7thHoney.Database.DatabaseHelper.MarkDirty(Uid);
         }
     }
 

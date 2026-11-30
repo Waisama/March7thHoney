@@ -104,5 +104,22 @@ Check("an unknown prop leaves the state unchanged", prop.State == PropStateEnum.
     Check("SetFloorSavedValue marks the player dirty", dirtyUids.Contains(p.Uid));
 }
 
+// Any mission-driven write to ScenePropData must flag the owning uid so the next flush persists it.
+{
+    var dirtyUids = (HashSet<int>)typeof(DatabaseHelper)
+        .GetField("DirtyUids", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+    const int floor = 998303;
+    dirtyUids.Clear();
+    var p = new PlayerInstance(new PlayerData { Uid = 910003 }) { Uid = 910003 };
+    typeof(PlayerInstance).GetProperty(nameof(PlayerInstance.SceneData))!.SetValue(p,
+        new March7thHoney.Database.Scene.SceneData { Uid = p.Uid });
+
+    p.SetScenePropData(floor, 51, 300005, PropStateEnum.Open);
+    Check("SetScenePropData writes the prop state",
+        p.SceneData!.ScenePropData.GetValueOrDefault(floor)
+            ?.SelectMany(x => x.Value).FirstOrDefault(x => x.PropId == 300005)?.State == PropStateEnum.Open);
+    Check("SetScenePropData marks the player dirty", dirtyUids.Contains(p.Uid));
+}
+
 Console.WriteLine($"Mission graph regression checks: {checks}, failures: {failures.Count}");
 return failures.Count == 0 ? 0 : 1;
