@@ -69,7 +69,7 @@ public sealed class HandlerChallengeHorizSetNodeLineupCsReq : Handler<LEBNIANLOD
     }
 }
 
-/// <summary>CheckNodeStart (LDHOJHNKJIP, 10815): CDMFHNGEFCN = node, KGOLCEDGCLA = team.</summary>
+/// <summary>CheckNodeStart (LDHOJHNKJIP, 10815): CDMFHNGEFCN = node, KGOLCEDGCLA = team, absent = the saved one.</summary>
 [Opcode(CmdIds.LDHOJHNKJIP)]
 public sealed class HandlerChallengeHorizCheckNodeStartCsReq : Handler<LDHOJHNKJIP>
 {
@@ -81,7 +81,10 @@ public sealed class HandlerChallengeHorizCheckNodeStartCsReq : Handler<LDHOJHNKJ
     }
 }
 
-/// <summary>StartNode (OAECEPJIKLB, 10803): CDMFHNGEFCN = node, KGOLCEDGCLA = team. The scene follows the reply.</summary>
+/// <summary>
+///     StartNode (OAECEPJIKLB, 10803): CDMFHNGEFCN = node, KGOLCEDGCLA = team, absent = the saved one. The scene follows
+///     the reply.
+/// </summary>
 [Opcode(CmdIds.OAECEPJIKLB)]
 public sealed class HandlerChallengeHorizStartNodeCsReq : Handler<OAECEPJIKLB>
 {

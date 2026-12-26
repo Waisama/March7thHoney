@@ -309,7 +309,7 @@ public partial class ChallengeHorizManager
     {
         if (Player.BattleInstance != null || Player.ChallengeManager?.ChallengeInstance is not (null or ChallengeHorizInstance))
             return (Retcode.RetInBattleNow, [], []);
-        if (plan == null || plan.CDMFHNGEFCN != 0 && plan.CDMFHNGEFCN != nodeId)
+        if (plan != null && plan.CDMFHNGEFCN != 0 && plan.CDMFHNGEFCN != nodeId)
             return (Retcode.RetReqParaInvalid, [], []);
         var node = Config.GetNodes(run.MapId).Find(row => row.NodeId == nodeId);
         var challenge = Config.GetChallenge(run.MapId, nodeId);
@@ -317,7 +317,8 @@ public partial class ChallengeHorizManager
         if (node.PreNodeIdList.Count > 0 && !node.PreNodeIdList.Any(run.Records.ContainsKey))
             return (Retcode.RetChallengeNotUnlock, [], []);
 
-        var team = ToTeam(run, plan);
+        // The client sends no plan when the team equals the one saved for the node (planToCarry in its _StartAsync).
+        var team = plan == null ? [.. run.Plans.GetValueOrDefault(nodeId) ?? []] : ToTeam(run, plan);
         if (team == null) return (Retcode.RetReqParaInvalid, [], []);
         if (team.Count == 0) return (Retcode.RetChallengeLineupEmpty, [], []);
         if (team.Any(member => run.Records.Values.Count(record =>
