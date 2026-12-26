@@ -112,17 +112,17 @@ public partial class RogueManager : BasePlayerManager
             AreaId = areaId,
             MapId = ResolveRunMapId(area),
             AeonId = aeonId,
-            Coin = StartCoinCount,
             Status = RogueStatus.Doing,
             ActionSeq = 1,
             BaseAvatarIds = avatarIds,
             Trial = trial
         };
+        inst.Coin = StartCoin(inst);
         inst.InitRooms();
         if (inst.StartSiteId == 0 || inst.Rooms.Count == 0) return Retcode.RetRogueAreaInvalid;
         RollBonusOffer(inst);
 
-        if (!await ActivateRogueLineup(avatarIds)) return Retcode.RetRogueStatusNotMatch;
+        if (!await ActivateRogueLineup(inst)) return Retcode.RetRogueStatusNotMatch;
 
         var room = inst.EnterRoom(inst.StartSiteId);
         RogueInstance = inst;
@@ -145,6 +145,7 @@ public partial class RogueManager : BasePlayerManager
 
         var room = RogueInstance.EnterRoom(siteId);
         if (room == null) return (Retcode.RetRogueStatusNotMatch, null);
+        ChargeForStrongRoom(RogueInstance, room);
         if (!await EnterRoomScene(room)) return (Retcode.RetFail, null);
 
         SaveRun();
@@ -292,12 +293,12 @@ public partial class RogueManager : BasePlayerManager
         return true;
     }
 
-    private ValueTask<bool> ActivateRogueLineup(List<int> avatarIds)
+    private ValueTask<bool> ActivateRogueLineup(RogueInstance inst)
     {
         // The official rogue lineup starts at 3 technique points, not the challenge full reset, and a trial roster
         // is refilled like an owned one.
-        return RogueExtraLineup.Activate(Player, ExtraLineupType.LineupRogue, avatarIds,
-            new RogueLineupStart(3, RogueExtraLineup.HalfSp, RogueLineupRefill.LineupSlots));
+        return RogueExtraLineup.Activate(Player, ExtraLineupType.LineupRogue, inst.BaseAvatarIds,
+            new RogueLineupStart(3, StartEnergy(inst), RogueLineupRefill.LineupSlots));
     }
 
     private async ValueTask<bool> EnterRoomScene(RogueRoomData room)
@@ -499,6 +500,8 @@ public partial class RogueManager : BasePlayerManager
                 battle.BattleEvents[buff.BuffId] = new BattleEventInstance(battleEvent.BattleEventID, 10000, 10000);
         }
 
+        AddTalentBuffs(inst, battle);
+
         var level = GetCurrentMonsterLevel();
         if (level > 0) battle.CustomLevel = level;
 
@@ -518,6 +521,7 @@ public partial class RogueManager : BasePlayerManager
 
         var room = inst.GetCurrentRoom();
         if (room == null) return;
+        var firstWin = inst.BattlesWon++ == 0;
 
         await RefreshTutorialProps(afterBattle: true);
 
@@ -551,7 +555,7 @@ public partial class RogueManager : BasePlayerManager
             else
             {
                 inst.ActionSeq += 2;
-                inst.BuffSelect = RogueBuffSelectMenu.Create(inst, pool);
+                inst.BuffSelect = CreateBattleDraft(inst, pool, firstWin);
             }
         }
 
@@ -621,6 +625,7 @@ public partial class RogueManager : BasePlayerManager
         if (RogueInstance is not { BuffSelect: { HasSelection: true } menu } inst) return null;
         if (buffId == 0 || menu.Select(inst, buffId) is not { } chosen) return Retcode.RetRogueSelectBuffNotExist;
 
+        OfferExtraBlessing(inst, menu);
         TryOfferAeonBuff(inst);
         SaveRun();
         // A drafted blessing the run already holds is enhanced instead, so report the level it now has.
@@ -631,17 +636,23 @@ public partial class RogueManager : BasePlayerManager
         return Retcode.RetSucc;
     }
 
-    public GGGBAIAPDLO? RerollBuff()
+    public async ValueTask<GGGBAIAPDLO?> RerollBuff()
     {
-        if (RogueInstance?.BuffSelect is not { } menu || !menu.Reroll(RogueInstance)) return null;
+        if (RogueInstance is not { BuffSelect: { } menu } inst || !menu.Reroll(inst)) return null;
 
+        KeepPendingOffer(inst, menu);
         SaveRun();
+        await Player.SendPacket(new PacketSyncRogueCommonActionResultScNotify(
+            RogueActionResultRows.MoneyCharge(NHHMEPILLHL.Nlcdgipgfdj, 0, RogueBuffSelectMenu.ResetCost),
+            DICEONDKEFF.Icfoncmfnlg));
+        await Player.SendPacket(new PacketSyncRogueVirtualItemInfoScNotify(inst.Coin));
         return BuildBuffSelectInfo(menu);
     }
 
     // Path resonance (legacy thresholds): the aeon buff after 3 same-path blessings, then enhance drafts at
-    // 6/10/14, at most 4 in total. Counts come from owned buffs so nothing extra is persisted.
-    private static void TryOfferAeonBuff(RogueInstance inst)
+    // 6/10/14, each opened by its Ability Tree talent, at most 4 in total. Counts come from owned buffs so nothing
+    // extra is persisted.
+    private void TryOfferAeonBuff(RogueInstance inst)
     {
         if (inst.BuffSelect?.HasSelection == true) return;
         if (!GameData.RogueAeonData.TryGetValue(inst.AeonId, out var aeon)) return;
@@ -661,40 +672,18 @@ public partial class RogueManager : BasePlayerManager
             _ => int.MaxValue
         };
         if (pathCount < required) return;
+        if (aeonCount > 0 && !HasTalent(FormationTalents[aeonCount - 1])) return;
 
         List<BaseRogueBuffExcel> pool = aeonCount == 0
             ? GameData.RogueAeonBuffData.TryGetValue(inst.AeonId, out var aeonBuff) ? [aeonBuff] : []
             : [.. GameData.RogueAeonEnhanceData.GetValueOrDefault(inst.AeonId, [])];
 
         // Aeon drafts offer every candidate and cannot be rerolled.
-        var menu = RogueBuffSelectMenu.Create(inst, pool, pool.Count, 0);
+        var menu = RogueBuffSelectMenu.CreateAeon(inst, pool);
         if (!menu.HasSelection) return;
 
         inst.ActionSeq += 2;
         inst.BuffSelect = menu;
-    }
-
-    #endregion
-
-    #region Talent
-
-    public bool HasTalent(int talentId)
-    {
-        return RogueData.Talents.Contains(talentId);
-    }
-
-    public async ValueTask<bool> EnableTalent(int talentId)
-    {
-        if (!GameData.RogueTalentData.TryGetValue(talentId, out var talent)) return false;
-        if (HasTalent(talentId)) return true;
-
-        var inventory = Player.InventoryManager!;
-        if (talent.Cost.Any(cost => (inventory.GetItem(cost.ItemID)?.Count ?? 0) < cost.ItemNum)) return false;
-        foreach (var cost in talent.Cost) await inventory.RemoveItem(cost.ItemID, cost.ItemNum);
-
-        RogueData.Talents.Add(talentId);
-        DatabaseHelper.MarkDirty(Player.Uid);
-        return true;
     }
 
     #endregion
@@ -886,8 +875,23 @@ public partial class RogueManager : BasePlayerManager
             CanRoll = menu.CanRoll,
             NKGGAOJLCMD = 1,
             EIALMEADLGF = 1,
-            FIMMFJCKCNK = 1
+            FIMMFJCKCNK = (uint)menu.HintId,
+            // Resets used and allowed; the price only while one is left (official 4.8).
+            PCGFIOKLIBE = (uint)menu.ResetCount,
+            EGFOLKEPNCI = (uint)menu.ResetLimit
         };
+        if (menu.ResetCount < menu.ResetLimit)
+            info.DEHJDNIEKHB = new ItemCostData
+            {
+                ItemList =
+                {
+                    new ItemCost
+                    {
+                        PileItem = new PileItem { ItemId = CoinItemId, ItemNum = RogueBuffSelectMenu.ResetCost }
+                    }
+                }
+            };
+
         info.EBMEEKJGPPM.AddRange(menu.SelectBuffs.Select(x => (uint)x.RogueBuffType).Distinct());
         foreach (var buff in menu.SelectBuffs)
             info.LEOFNINDJDB.Add(new KJAMNOGFAMJ { BuffId = (uint)buff.MazeBuffID, HAGDKKBAAKK = (uint)buff.MazeBuffLevel });

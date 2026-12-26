@@ -105,6 +105,7 @@ dotnet run --project scripts/LoginSceneRegression/LoginSceneRegression.csproj -c
 - 兼容：`MapEntranceLD.json` 已纳入入口资源；经典 Rogue 的 904 地图可由站点房间池完整生成；ChessRogue 在开始包省略骰面分支时选择完整的默认分支；RogueMagic 查询包含非空区域和必需的嵌套信息；没有存档时差分宇宙大厅入口和徽标默认开启。
 - 房间出口：锚点组的 `PROP_ROGUE_DOOR` 携带指向下一房间的 `rogue_game_info{room_id, MAJKFIMPOOF}`。战斗房间以 Closed 加载并忽略已存的道具状态。祝福待选时不开门；经真实 `HandleRogueCommonPendingActionCsReq` 选择后，在响应之前下发 Open 刷新。没有祝福可选的战斗胜利直接开门。开门状态不写入楼层道具存档。
 - 祝福：缓存保留经典 `RogueBuffExcel` 与差分宇宙 `RogueTournBuffExcel` 子类型；`RogueBuffGroup` 按 4.5 混淆键加载，`100005` 等祝福组完整解析为经典祝福。原始 `RogueBuffGroup.json` 存在时，过期检查接受当前缓存，拒绝祝福组塌缩到 id `0` 的旧缓存。首个战斗房间胜利后从真实祝福组抽出 3 个经典祝福，两条 `SyncRogueCommonPendingActionScNotify` 下发相同选项，并可选入对局。
+- 能力树（`RogueTalentRegression.cs`）：全部点亮时，战斗携带官方 4.8 的 34 个增益，开局拥有 100 宇宙碎片且能量全满；“重置祝福”每次抽取可花费 30 碎片重置一次，重新登录后也不会重复提供；首场战斗胜利后追加一次“额外祝福”抽取；每个回响构音需要对应的天赋。没有天赋时以上均不生效。
 - 离开：已胜利但未离开的对局在重新登录时被丢弃，而登录仍恢复其房间场景。此时 `LeaveRogueCsReq` 不结算，直接返回大厅（先 `1491`，再是附带队伍与大厅场景的成功响应，并清除额外队伍）。不在模拟宇宙房间时仍返回状态不匹配。
 - 命令号：祝福强化监听 `1858` 并在 `1849` 回复（`5571/5588` 属于 ChessRogue）。`PickRogueAvatarCsReq`（`1846`）在 `1840` 回显两组角色：请求字段 #14 的特殊角色写入响应字段 #9，请求字段 #9 的基础角色写入响应字段 #2。
 - 大厅图鉴机械臂（`80112001/3/300003`、`300008`，`Prop_Rogue_Gallery`）：任务系统关闭、漫游测试中黑塔的最终对话 `403000221` 已完成或主任务 `4030002` 已完成时以 Open 加载；最终对话之前保持原有的 Closed 状态。已解锁阶段兼容旧存档中的 Closed 状态和缺少 JsonPath 的资源。

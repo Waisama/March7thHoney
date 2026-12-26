@@ -292,7 +292,7 @@ public sealed class HandlerHandleRogueCommonPendingActionCsReq : Handler<OFEDNNJ
             IsRerollAnswer(req))
         {
             // The reroll callback (field 7) is the only response arm carrying the buff draft info.
-            var info = manager.RerollBuff();
+            var info = await manager.RerollBuff();
             if (info == null)
             {
                 rsp.Retcode = (uint)Retcode.RetFail;

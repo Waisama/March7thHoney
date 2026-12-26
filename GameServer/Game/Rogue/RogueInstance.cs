@@ -49,6 +49,9 @@ public partial class RogueInstance
     public Dictionary<int, RogueDialogueData> Dialogues { get; set; } = [];
     public int DialogueSeq { get; set; }
 
+    // Battles won in the run; the Extra Blessings talent counts on the first.
+    public int BattlesWon { get; set; }
+
     // A run saved before a member existed reads it back as null.
     [MemoryPackOnDeserialized]
     private void FillAppendedMembers()
@@ -148,6 +151,7 @@ public partial class RogueDialogueData
     public int PendingFinishOption { get; set; }
     public int PendingGroup { get; set; }
     public List<int> PendingOffer { get; set; } = [];
+    public int PendingResets { get; set; }
 }
 
 [MemoryPackable]

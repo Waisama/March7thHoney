@@ -53,6 +53,14 @@ public static class RogueExtraLineup
         return true;
     }
 
+    /// <summary>Fills the energy of every avatar in the run's extra lineup.</summary>
+    public static void FillEnergy(PlayerInstance player, ExtraLineupType type)
+    {
+        if (player.LineupManager!.GetExtraLineup(type)?.BaseAvatars is not { } slots) return;
+        foreach (var avatar in RefilledAvatars(player, [], slots, RogueLineupRefill.LineupSlots))
+            avatar.SetCurSp(FullSp, true);
+    }
+
     /// <summary>Returns the player to their own lineup without a notify.</summary>
     public static ValueTask Release(PlayerInstance player)
     {

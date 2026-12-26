@@ -3255,7 +3255,7 @@ using (var clientPeer = new KcpConversation(endpoint, inbound, options))
     }
     // Any level-1 blessing rows: the draft mechanics, not the pool contents, are under test here.
     var draftPool = GameData.RogueBuffData.Values.Where(buff => buff.MazeBuffLevel == 1).Take(5).ToList();
-    rogueInst.BuffSelect = RogueBuffSelectMenu.Create(rogueInst, draftPool);
+    rogueInst.BuffSelect = RogueBuffSelectMenu.Create(rogueInst, draftPool, 0);
     var pickedBuff = rogueInst.BuffSelect.SelectBuffs[0].MazeBuffID;
     Check("Rogue exit stays shut while a blessing draft is pending",
         !await roguePlayer.RogueManager.OpenRoomExit() &&
@@ -3310,6 +3310,8 @@ using (var clientPeer = new KcpConversation(endpoint, inbound, options))
         rogueInst.Buffs.TryGetValue(draftedPick.MazeBuffID, out var ownedPick) &&
         ownedPick.Level == draftedPick.MazeBuffLevel);
     rogueInst.BuffSelect = null;
+
+    await RogueTalentRegression.Run(Check, roguePlayer, rogueConnection, SentFrames);
 
     // A won run is dropped on relog while login restores its room scene: LeaveRogue has no run to settle.
     typeof(RogueManager).GetProperty(nameof(RogueManager.RogueInstance))!.SetValue(roguePlayer.RogueManager, null);

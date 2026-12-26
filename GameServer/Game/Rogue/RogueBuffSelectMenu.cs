@@ -6,42 +6,63 @@ public class RogueBuffSelectMenu
 {
     private const int OfferCount = 3;
 
-    // One reroll per draft, as the legacy rogue's base reroll count.
-    private const int DefaultRerollLimit = 1;
+    // Cosmic Fragments of a reset (first step of RogueConstValue Roll_Buff_Cost; official 4.8 draft).
+    public const int ResetCost = 30;
 
     private List<BaseRogueBuffExcel> Pool { get; set; } = [];
     private int OfferSize { get; set; } = OfferCount;
-    private int RerollLimit { get; set; }
-    private int RerollCount { get; set; }
 
     public List<BaseRogueBuffExcel> SelectBuffs { get; private set; } = [];
     public bool HasSelection => SelectBuffs.Count > 0;
-    public bool CanRoll => RerollCount < RerollLimit;
 
-    public static RogueBuffSelectMenu Create(RogueInstance inst, List<BaseRogueBuffExcel> pool)
-    {
-        return Create(inst, pool, OfferCount, DefaultRerollLimit);
-    }
+    /// <summary>Title of the draft page (RogueBuffHint).</summary>
+    public int HintId { get; private set; } = 1;
 
-    public static RogueBuffSelectMenu Create(RogueInstance inst, List<BaseRogueBuffExcel> pool, int offerSize,
-        int rerollLimit)
+    /// <summary>Path Resonance drafts never reset; the others up to <see cref="ResetLimit" /> times.</summary>
+    public bool CanRoll { get; private set; } = true;
+
+    public int ResetLimit { get; private set; }
+    public int ResetCount { get; private set; }
+
+    /// <summary>The pool of the draft that follows this one (the Extra Blessings talent), or null.</summary>
+    public List<BaseRogueBuffExcel>? ExtraPool { get; private set; }
+
+    /// <summary>A draft of three cards.</summary>
+    public static RogueBuffSelectMenu Create(RogueInstance inst, List<BaseRogueBuffExcel> pool, int resetLimit,
+        int hintId = 1, bool withExtra = false)
     {
-        var menu = new RogueBuffSelectMenu { Pool = pool, OfferSize = offerSize, RerollLimit = rerollLimit };
+        var menu = new RogueBuffSelectMenu
+        {
+            Pool = pool, ResetLimit = resetLimit, HintId = hintId, ExtraPool = withExtra ? pool : null
+        };
         menu.Draw(inst);
         return menu;
     }
 
-    /// <summary>A draft whose cards were dealt before a relog: the same cards, with the reroll available again.</summary>
-    public static RogueBuffSelectMenu Restore(List<BaseRogueBuffExcel> pool, List<BaseRogueBuffExcel> offer)
+    /// <summary>A Path Resonance draft: every candidate, no resets.</summary>
+    public static RogueBuffSelectMenu CreateAeon(RogueInstance inst, List<BaseRogueBuffExcel> pool)
     {
-        return new RogueBuffSelectMenu { Pool = pool, RerollLimit = DefaultRerollLimit, SelectBuffs = offer };
+        var menu = new RogueBuffSelectMenu { Pool = pool, OfferSize = pool.Count, CanRoll = false };
+        menu.Draw(inst);
+        return menu;
+    }
+
+    /// <summary>A draft whose cards were dealt before a relog: the same cards and the resets already used.</summary>
+    public static RogueBuffSelectMenu Restore(List<BaseRogueBuffExcel> pool, List<BaseRogueBuffExcel> offer,
+        int resetLimit, int resetCount)
+    {
+        return new RogueBuffSelectMenu
+        {
+            Pool = pool, SelectBuffs = offer, ResetLimit = resetLimit, ResetCount = resetCount
+        };
     }
 
     public bool Reroll(RogueInstance inst)
     {
-        if (!HasSelection || !CanRoll) return false;
+        if (!HasSelection || !CanRoll || ResetCount >= ResetLimit || inst.Coin < ResetCost) return false;
 
-        RerollCount++;
+        inst.Coin -= ResetCost;
+        ResetCount++;
         Draw(inst);
         return true;
     }

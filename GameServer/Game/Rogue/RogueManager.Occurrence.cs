@@ -132,7 +132,7 @@ public partial class RogueManager
         var effect = repeat ? null : GameData.RogueDialogueEffectConfig.Find(dialogue.NpcId, optionId);
         var fragments = effect?.Fragments ?? 0;
         var draftGroup = effect?.BuffGroup ?? 0;
-        var draft = draftGroup > 0 ? RogueBuffSelectMenu.Create(inst, GetBuffPool(draftGroup)) : null;
+        var draft = draftGroup > 0 ? RogueBuffSelectMenu.Create(inst, GetBuffPool(draftGroup), DraftResetLimit(inst)) : null;
         if (draft is { HasSelection: false }) draft = null;
 
         inst.Coin += fragments;
@@ -142,6 +142,7 @@ public partial class RogueManager
             inst.BuffSelect = draft;
             dialogue.PendingFinishOption = optionId;
             dialogue.PendingGroup = draftGroup;
+            dialogue.PendingResets = 0;
             dialogue.PendingOffer = draft.SelectBuffs.Select(buff => buff.GetId()).ToList();
         }
         else if (closes && dialogue.PendingFinishOption == 0)
@@ -257,7 +258,7 @@ public partial class RogueManager
 
     // A relog drops an unanswered draft, but a draft an option opened is the player's earned blessing and holds its
     // talk open: deal the same cards again, or release the talk when they no longer resolve.
-    private static void RestoreDialogueDraft(RogueInstance inst)
+    private void RestoreDialogueDraft(RogueInstance inst)
     {
         if (inst.BuffSelect != null) return;
         foreach (var dialogue in inst.Dialogues.Values.Where(d => !d.Closed && d.PendingFinishOption != 0))
@@ -272,9 +273,19 @@ public partial class RogueManager
                 continue;
             }
 
-            inst.BuffSelect = RogueBuffSelectMenu.Restore(GetBuffPool(dialogue.PendingGroup), offer);
+            inst.BuffSelect = RogueBuffSelectMenu.Restore(GetBuffPool(dialogue.PendingGroup), offer,
+                DraftResetLimit(inst), dialogue.PendingResets);
             return;
         }
+    }
+
+    // A paid reset of an Occurrence draft must survive a relog: the new cards, and the reset as used.
+    private static void KeepPendingOffer(RogueInstance inst, RogueBuffSelectMenu menu)
+    {
+        var dialogue = inst.Dialogues.Values.FirstOrDefault(d => !d.Closed && d.PendingFinishOption != 0);
+        if (dialogue == null) return;
+        dialogue.PendingOffer = menu.SelectBuffs.Select(buff => buff.GetId()).ToList();
+        dialogue.PendingResets = menu.ResetCount;
     }
 
     private static HFEOGNAMHCG BuildDialogueRow(RogueDialogueData dialogue)

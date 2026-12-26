@@ -52,7 +52,7 @@ public partial class RogueManager
 
         var fragments = BonusFragmentRows.GetValueOrDefault(bonusId);
         var draft = BonusBlessingRows.Contains(bonusId)
-            ? RogueBuffSelectMenu.Create(inst, GetBuffPool(RogueDraftGroups.Normal))
+            ? RogueBuffSelectMenu.Create(inst, GetBuffPool(RogueDraftGroups.Normal), DraftResetLimit(inst))
             : null;
         if (fragments == 0 && draft is not { HasSelection: true }) return rsp;
         rsp.Retcode = (uint)Retcode.RetSucc;
