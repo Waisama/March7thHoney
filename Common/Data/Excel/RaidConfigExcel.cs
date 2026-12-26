@@ -5,7 +5,7 @@ using Newtonsoft.Json.Converters;
 
 namespace March7thHoney.Data.Excel;
 
-[ResourceEntity("RaidConfig.json")]
+[ResourceEntity("RaidConfig.json,RaidConfigLD.json", true, OptionalFileNames = "RaidConfigLD.json")]
 [MemoryPackable]
 public partial class RaidConfigExcel : ExcelResource
 {

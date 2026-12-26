@@ -5,6 +5,7 @@ using March7thHoney.Data;
 using March7thHoney.Data.Config.AdventureAbility;
 using March7thHoney.Enums;
 using March7thHoney.Enums.GridFight;
+using March7thHoney.Enums.Mission;
 using March7thHoney.Internationalization;
 using March7thHoney.Util;
 using MemoryPack;
@@ -128,6 +129,16 @@ Check("production loader completes without warnings, errors or an exception",
 Check("production loader registers character and scene data", GameData.AvatarConfigData.Count > 0 && GameData.FloorInfoData.Count > 0);
 Check("NPC shared abilities contain their actual shared definitions", GameData.AdventureAbilityConfigListData.TryGetValue(1004010, out var npc) &&
     npc.AbilityList.Any(x => x.Name == "MazeMonster_CommonAbility_Default"));
+
+// The Fate collaboration raids live in RaidConfigLD / MazePlaneLD; without them the story step can never be entered.
+var closedRaids = GameData.SubMissionInfoData.Values.Select(sub => sub.SubMissionInfo)
+    .Where(info => info?.FinishType == MissionFinishTypeEnum.EnterRaidScene &&
+                   (!GameData.RaidConfigData.ContainsKey(info.ParamInt1 * 100) ||
+                    !GameData.MapEntranceData.TryGetValue(info.ParamInt2, out var gate) ||
+                    !GameData.MazePlaneData.ContainsKey(gate.PlaneID) || GameData.GetFloorInfo(gate.FloorID) == null))
+    .Select(info => $"{info!.ID}->{info.ParamInt1}").ToList();
+Check($"every raid a mission enters has its config, plane and floor (missing: {string.Join(", ", closedRaids)})",
+    closedRaids.Count == 0);
 
 // The 4.8 production export has the actual scene groups but omits these RuntimeFloor manifests.
 foreach (var (entranceId, groupIds) in new (int, int[])[]

@@ -5,7 +5,7 @@ using Newtonsoft.Json.Converters;
 
 namespace March7thHoney.Data.Excel;
 
-[ResourceEntity("MazePlane.json", true)]
+[ResourceEntity("MazePlane.json,MazePlaneLD.json", true, OptionalFileNames = "MazePlaneLD.json")]
 [MemoryPackable]
 public partial class MazePlaneExcel : ExcelResource
 {
