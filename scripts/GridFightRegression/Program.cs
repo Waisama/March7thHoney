@@ -1321,6 +1321,17 @@ easyRun.Start(catalog.CurrentSeason, easiestDivision.ID, false);
 var easySettle = easyRun.BuildSettleNotify(GridFightSettleReason.Quit);
 Check("settle keeps the unlocked division and reports the played one in the finish info",
     easySettle.DivisionId == catalog.HighestDivision.ID && easySettle.FinishInfo.Basic.DivisionId == easiestDivision.ID);
+Check("a run that cleared nothing settles without Ascension points",
+    easySettle.CGKNDIJMOCJ == 0 && easySettle.KEJGCDOGEDD == 0);
+// The score table is raw client JSON, which a cache-only checkout does not carry.
+if (March7thHoney.Data.ResourcePaths.FindExcel("GridFightSeasonExpScore.json") != null)
+{
+    typeof(GridFightSession).GetProperty("BattlesFinished")!.SetValue(easyRun.Session, 1u);
+    var wonSettle = easyRun.BuildSettleNotify(GridFightSettleReason.Victory);
+    Check("a victory settles with the Ascension points of its last node",
+        wonSettle.CGKNDIJMOCJ > 0 && wonSettle.KEJGCDOGEDD == wonSettle.CGKNDIJMOCJ);
+}
+else Console.WriteLine("SKIP GridFight Ascension points require GridFightSeasonExpScore.json.");
 
 // QuitBattleCsReq clears a GridFight battle without PVEBattleResultCsReq; it settles like a retired battle.
 var (quitManager, quit) = PenalizedRun();
