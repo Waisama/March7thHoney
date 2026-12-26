@@ -71,15 +71,14 @@ public class PacketGetSceneMapInfoScRsp : BasePacket
             // Official floor 20111001 mid-run: NORMAL 4/7, CHALLENGE 1/2, PUZZLE 1/5 (4 puzzle + 1 hidden).
             AppendFloorChestCounts(mazeMap, floorInfo, player, (int)floorId);
 
-            var floorSavedData = currentScene?.BuildClientFloorSavedData();
-            if (floorSavedData == null)
-            {
-                // An activity panel can query this map before the player has visited it. Work on a
-                // copy so evaluating its group gates cannot persist inferred values on the player.
-                floorSavedData = new Dictionary<string, int>(
-                    player.SceneData!.FloorSavedData.GetValueOrDefault((int)floorId, []));
-                player.MissionManager.ApplyActivityEntranceValues(floorInfo, floorSavedData);
-            }
+            // The static overload builds a new dictionary, so evaluating the gates of a floor the player has not
+            // visited cannot persist inferred values.
+            var floorSavedData = currentScene?.BuildClientFloorSavedData()
+                ?? (GameData.MazePlaneData.TryGetValue(mapData.PlaneID, out var savedDataPlane)
+                    ? SceneInstance.BuildClientFloorSavedData(player, savedDataPlane, (int)floorId, floorInfo,
+                        (int)mazeMap.DimensionId)
+                    : new Dictionary<string, int>(
+                        player.SceneData!.FloorSavedData.GetValueOrDefault((int)floorId, [])));
 
             // The scene already owns its loaded server groups; evaluate client groups from their resource
             // conditions because they have no server entities. Other floors have no runtime group list.

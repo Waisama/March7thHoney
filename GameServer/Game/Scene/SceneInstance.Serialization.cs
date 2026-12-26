@@ -81,13 +81,14 @@ public partial class SceneInstance
 
     // The client does not apply the floor saved-value defaults from the resources by itself: a value that is not sent
     // is 0, and the level graph then takes the wrong branch.
-    private IEnumerable<(string Name, int DefaultValue)> ResolveFloorSavedValueDefaults()
+    private static IEnumerable<(string Name, int DefaultValue)> ResolveFloorSavedValueDefaults(FloorInfo? floorInfo,
+        int dimensionId)
     {
-        var dimension = FloorInfo?.DimensionList.Find(x => x.ID == ResolveDimensionId());
+        var dimension = floorInfo?.DimensionList.Find(x => x.ID == dimensionId);
         if (dimension != null)
             return dimension.SavedValues.Select(x => (x.Name, x.DefaultValue));
 
-        return (FloorInfo?.FloorSavedValue ?? []).Select(x => (x.Name, x.DefaultValue));
+        return (floorInfo?.FloorSavedValue ?? []).Select(x => (x.Name, x.DefaultValue));
     }
 
     private static bool ExposesActivityEntries(MazePlaneExcel plane, int floorId) =>
@@ -97,30 +98,38 @@ public partial class SceneInstance
 
     public Dictionary<string, int> BuildClientFloorSavedData()
     {
-        var result = new Dictionary<string, int>();
-        var persisted = Player.SceneData!.FloorSavedData.GetValueOrDefault(FloorId, []);
+        return BuildClientFloorSavedData(Player, Excel, FloorId, FloorInfo, ResolveDimensionId());
+    }
 
-        foreach (var (name, defaultValue) in ResolveFloorSavedValueDefaults())
+    // Also used for the map of a floor the player is not on: without the same defaults a group gated by a saved
+    // value (the Pure Fiction entrance, 10202001 group 170) is missing there and the client cannot select its icon.
+    public static Dictionary<string, int> BuildClientFloorSavedData(PlayerInstance player, MazePlaneExcel plane,
+        int floorId, FloorInfo? floorInfo, int dimensionId)
+    {
+        var result = new Dictionary<string, int>();
+        var persisted = player.SceneData!.FloorSavedData.GetValueOrDefault(floorId, []);
+
+        foreach (var (name, defaultValue) in ResolveFloorSavedValueDefaults(floorInfo, dimensionId))
             if (!string.IsNullOrEmpty(name))
                 result[name] = defaultValue;
 
         // Preserve the floor-wide activity-entry compatibility defaults. Platform-only stage
         // captures are excluded at prop creation, not by disabling ordinary floor content.
-        var exposeActivityEntries = ExposesActivityEntries(Excel, FloorId);
+        var exposeActivityEntries = ExposesActivityEntries(plane, floorId);
         // With missions enabled the main-mission scene/world state belongs to the story's SetFloorSavedValue
         // actions: official 20001001 ships SceneStateByMainMission 0, and forcing 1 made the client (and the
         // server group gate) create the floor's mission-gated groups early.
-        var missionEnabled = Player.MissionEnabled;
+        var missionEnabled = player.MissionEnabled;
         if (exposeActivityEntries)
-            foreach (var value in FloorInfo?.FloorSavedValue ?? [])
+            foreach (var value in floorInfo?.FloorSavedValue ?? [])
                 if (value.DefaultValue == 0 && !value.Name.Contains("_IsHidden") && !persisted.ContainsKey(value.Name)
-                    && !(missionEnabled && IsMainMissionStateValue(FloorId, value.Name)))
+                    && !(missionEnabled && IsMainMissionStateValue(floorId, value.Name)))
                     result[value.Name] = 1;
 
         foreach (var (key, value) in persisted)
             result[key] = value;
 
-        if (FloorInfo != null) Player.MissionManager?.ApplyActivityEntranceValues(FloorInfo, result);
+        if (floorInfo != null) player.MissionManager?.ApplyActivityEntranceValues(floorInfo, result);
         return result;
     }
 

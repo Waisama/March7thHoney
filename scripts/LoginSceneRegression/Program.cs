@@ -1035,6 +1035,28 @@ foreach (var (entryId, floorId, groupId, savedName, propId) in new[]
         HasSceneProp(entryScene.ToProto(), groupId, instanceId, propId));
 }
 
+// The map of a floor the player is NOT on must list the same challenge entrance group, otherwise the event page's
+// "Go" button opens the map without selecting the entrance.
+foreach (var (floorId, groupId, savedName) in new[]
+{
+    (10202001, 170, "ChallengeStoryEntrance"),
+    (10304001, 145, "ChallengeEntrance")
+})
+{
+    if (player.SceneInstance!.FloorId == floorId) await player.TryEnterScene(1000001, 0, false);
+    SceneMapInfo RemoteMap() => GetSceneMapInfoScRsp.Parser.ParseFrom(new PacketGetSceneMapInfoScRsp(
+        new GetSceneMapInfoCsReq { SceneIdentifiers = { new SceneIdentifier { FloorId = (uint)floorId } } }, player).Data)
+        .SceneMapInfo.Single();
+    var remoteMap = RemoteMap();
+    Check($"map of another floor lists challenge entrance {floorId}/{groupId} and its switch",
+        player.SceneInstance!.FloorId != floorId && remoteMap.MazeGroupList.Any(group => group.GroupId == groupId)
+        && remoteMap.FloorSavedValueMap.GetValueOrDefault(savedName) == 1);
+    player.SceneData.FloorSavedData[floorId] = new() { [savedName] = 0 };
+    Check($"map of another floor respects a saved zero for {floorId}/{groupId}",
+        RemoteMap().MazeGroupList.All(group => group.GroupId != groupId));
+    player.SceneData.FloorSavedData.Remove(floorId);
+}
+
 var starskiff = new SceneInstance(player, GameData.MazePlaneData[10201], 10201001, 1020101);
 starskiff.EntityLoader!.LoadGroups.Add(280);
 var starskiffGroup = starskiff.FloorInfo!.Groups[280];
